@@ -722,7 +722,7 @@ footer{background:#090909;border-top:1px solid var(--border);padding:60px 8% 30p
   </a>
   <ul id="navlist">
     <li><a href="#home">Home</a></li>
-    <li><a href="#barbers-sec">Barbers</a></li>
+    <li><a href="#barbers-sec">Barbers &amp; Stylists</a></li>
     <li><a href="#services-sec">Services</a></li>
     <li><a href="#" onclick="showGalleryPage(); return false;">Gallery</a></li>
     <li><button class="link" onclick="openInquiryModal()">Become a Barber</button></li>
@@ -778,7 +778,7 @@ footer{background:#090909;border-top:1px solid var(--border);padding:60px 8% 30p
     <div class="step-card reveal">
       <span class="step-num" id="stepNumBarber">01</span>
       <span class="step-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--red-bright)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-      <h3>Pick Your Barber</h3>
+      <h3>Pick Your Barber or Stylist</h3>
       <p>Browse our team, check their gallery, and choose the stylist who fits your vibe.</p>
     </div>
     <div class="step-card reveal">
@@ -805,16 +805,16 @@ footer{background:#090909;border-top:1px solid var(--border);padding:60px 8% 30p
 
 <!-- BARBERS -->
 <section id="barbers-sec">
-  <h2 class="title reveal">Barbers</h2>
+  <h2 class="title reveal">Barbers &amp; Stylists</h2>
   <div class="barbers" id="barbersGrid">
-    <div class="gallery-empty" style="grid-column:1/-1;">Loading barbers…</div>
+    <div class="gallery-empty" style="grid-column:1/-1;">Loading our team…</div>
   </div>
 </section>
 
 <!-- SERVICES & PRICING -->
 <section id="services-sec" style="background:rgba(10,10,10,.72);">
   <h2 class="title reveal">Services & Pricing</h2>
-  <p class="subtitle reveal">Men's Grooming Services — All prices in CAD</p>
+  <p class="subtitle reveal">Barber &amp; Hair Stylist Services — All prices in CAD</p>
   <div class="pricing-grid" id="pricingGrid"></div>
 </section>
 
@@ -1088,7 +1088,7 @@ footer{background:#090909;border-top:1px solid var(--border);padding:60px 8% 30p
       </div>
 
       <div class="field" style="margin-bottom:18px;">
-        <label style="display:block;color:var(--text-dim);font-size:12px;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">Select Service — Men's Grooming</label>
+        <label style="display:block;color:var(--text-dim);font-size:12px;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;" id="bkServiceLabel">Select Service</label>
         <div class="services-picker" id="menuPicker">
           <div style="color:#666;font-size:13px;padding:10px 0;">Loading services…</div>
         </div>
@@ -1294,7 +1294,22 @@ const DEFAULT_SERVICES = [
   { id:"svc_signature",         name:"Stunna's Signature Service",price:99,  duration:75,  note:"" },
   { id:"svc_perm",              name:"Hair Perm",                 price:147, duration:120, note:"" }
 ];
-let services = DEFAULT_SERVICES;
+/* Hair stylist menu. price = starting price, priceMax = top of range (if any).
+   Durations are estimates - edit them in the dashboard Price List. */
+const DEFAULT_STYLIST_SERVICES = [
+  { id:"sty_braids",     name:"Braids",     price:50,  priceMax:200,  duration:180, note:"" },
+  { id:"sty_cornrows",   name:"Corn Rows",  price:50,  priceMax:null, duration:90,  note:"" },
+  { id:"sty_soft_locs",  name:"Soft Locs",  price:50,  priceMax:null, duration:240, note:"" },
+  { id:"sty_faux_locs",  name:"Faux Locs",  price:50,  priceMax:null, duration:240, note:"" },
+  { id:"sty_ponytails",  name:"Ponytails",  price:50,  priceMax:null, duration:60,  note:"" },
+  { id:"sty_twists",     name:"Twists",     price:50,  priceMax:null, duration:120, note:"" },
+  { id:"sty_new_locs",   name:"New Locs",   price:400, priceMax:500,  duration:240, note:"" }
+].map(s => ({ ...s, category:"stylist" }));
+
+function isStylist(b){ return !!b && b.type === "stylist"; }
+function staffLabel(b){ return isStylist(b) ? "Hair Stylist" : "Barber"; }
+function serviceCategory(s){ return s && s.category === "stylist" ? "stylist" : "barber"; }
+let services = [...DEFAULT_SERVICES, ...DEFAULT_STYLIST_SERVICES];
 
 /* These two services are the only ones a barber can toggle on/off for themselves
    (from their dashboard). Every other service — name, price, visibility — is set
@@ -1374,17 +1389,27 @@ let galleryCategory = "All";
 /* =========================================================
    PRICING GRID (public display)
 ========================================================= */
+function priceLabel(s){
+  const money = n => CURRENCY + Number(n||0).toFixed(2);
+  if(s.priceMax > s.price) return money(s.price) + " – " + money(s.priceMax);
+  return (serviceCategory(s) === "stylist" ? "From " : "") + money(s.price);
+}
 function renderPricingGrid(){
   const grid = document.getElementById("pricingGrid");
-  grid.innerHTML = services.map(s => `
+  const card = s => `
     <div class="price-card reveal">
       <div class="svc-info">
         <h4>${esc(s.name)}</h4>
         ${s.note ? `<span class="note">${esc(s.note)}</span>` : ''}
       </div>
-      <div class="svc-price">${CURRENCY}${Number(s.price).toFixed(2)}</div>
+      <div class="svc-price">${priceLabel(s)}</div>
     </div>
-  `).join("");
+  `;
+  const group = (cat, title) => {
+    const items = services.filter(s => serviceCategory(s) === cat);
+    return items.length ? `<h3 style="grid-column:1/-1;font-family:Cinzel;letter-spacing:3px;text-align:center;margin-top:12px;">${title}</h3>` + items.map(card).join("") : "";
+  };
+  grid.innerHTML = group("barber", "BARBER SERVICES") + group("stylist", "HAIR STYLIST SERVICES");
   // observe new reveals
   grid.querySelectorAll('.reveal').forEach(el => window._revealObserver?.observe(el));
 }
@@ -1656,13 +1681,18 @@ db.collection("gallery").orderBy("sortOrder","asc").onSnapshot(snap => {
   renderGallery();
 });
 db.collection("services").orderBy("order","asc").onSnapshot(snap => {
-  const live = snap.docs.map(d => ({id:d.id, ...d.data()})).filter(s => s.active !== false);
-  services = live.length ? live : DEFAULT_SERVICES;
+  const all = snap.docs.map(d => ({id:d.id, ...d.data()}));
+  // Fall back to the default menu per category, only if that category was never set up
+  const pick = (cat, fallback) => {
+    const inCat = all.filter(s => serviceCategory(s) === cat);
+    return inCat.length ? inCat.filter(s => s.active !== false) : fallback;
+  };
+  services = [...pick("barber", DEFAULT_SERVICES), ...pick("stylist", DEFAULT_STYLIST_SERVICES)];
   renderPricingGrid();
   buildServicePicker();
 }, () => {
   // if the collection/rules aren't set up yet, keep showing the default menu
-  services = DEFAULT_SERVICES;
+  services = [...DEFAULT_SERVICES, ...DEFAULT_STYLIST_SERVICES];
   renderPricingGrid();
 });
 
@@ -1766,14 +1796,14 @@ function getBarberTodayHoursBanner(barberId){
 function renderBarbers(){
   const grid = document.getElementById("barbersGrid");
   if(locations.length > 1 && !selectedLocationId){
-    grid.innerHTML = '<div class="gallery-empty" style="width:100%;text-align:center;">Choose a location above to see the barbers there.</div>';
+    grid.innerHTML = '<div class="gallery-empty" style="width:100%;text-align:center;">Choose a location above to see the team there.</div>';
     return;
   }
   const atLocation = (locations.length > 1)
     ? barbers.filter(b => barberLocationId(b) === selectedLocationId)
     : barbers;
   if(!atLocation.length){
-    grid.innerHTML = '<div class="gallery-empty" style="width:100%;text-align:center;">No barbers listed yet.</div>';
+    grid.innerHTML = '<div class="gallery-empty" style="width:100%;text-align:center;">No barbers or stylists listed yet.</div>';
     return;
   }
   /* Sort: admin barber first (matched by ADMIN_UID), rest keep original order */
@@ -1797,7 +1827,8 @@ function renderBarbers(){
       <div class="certified-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#c9a84c" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L3 7v5c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 15l-4-4 1.41-1.41L11 14.17l6.59-6.59L19 9l-8 8z"/></svg>LICENSED PROFESSIONAL</div>
       ${hoursBanner}
       <img class="barber-avatar" src="${b.photoURL || 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=900&q=80'}" alt="${esc(b.name)}" loading="lazy">
-      <h3>${esc(b.name || "Barber")}</h3>
+      <h3>${esc(b.name || staffLabel(b))}</h3>
+      <div style="color:var(--red-bright);font-size:11px;letter-spacing:2px;text-transform:uppercase;margin-top:4px;">${staffLabel(b)}</div>
       <p class="specialty">${esc(b.specialty || "")}</p>
       ${vacHtml}
       <button class="btn-book" onclick="handleBookNowClick('${b.id}')">BOOK NOW</button>
@@ -1875,6 +1906,7 @@ function openBarberBooking(barberId){
   document.getElementById("bbName").textContent = barber.name || "Barber";
   document.getElementById("bbSpecialty").textContent = barber.specialty || "";
   document.getElementById("bkBarber").value = barberId;
+  document.getElementById("bkServiceLabel").textContent = isStylist(barber) ? "Select Style" : "Select Service — Men's Grooming";
 
   // Vacation notice in modal
   const vac = getActiveVacation(barberId);
@@ -2081,7 +2113,8 @@ function buildServicePicker(){
   const picker = document.getElementById("menuPicker");
   if(!picker) return;
   const barber = getSelectedBarber();
-  const visibleServices = services.filter(svc => barberOffersService(barber, svc));
+  const visibleServices = services.filter(svc =>
+    serviceCategory(svc) === (isStylist(barber) ? "stylist" : "barber") && barberOffersService(barber, svc));
   // Drop anything that's no longer offered (e.g. barber just turned it off) from the selection
   [...selectedServices].forEach(id => {
     if(!visibleServices.some(s => s.id === id)) selectedServices.delete(id);
@@ -2092,7 +2125,7 @@ function buildServicePicker(){
       <div class="svc-row ${sel?'selected':''}" onclick="toggleService('${svc.id}')">
         <div class="check">${sel?"✓":""}</div>
         <div class="lbl">${esc(svc.name)}${svc.note ? `<span class="svc-note">${esc(svc.note)}</span>` : ''}</div>
-        <div class="prc">${fmtMoney(svc.price)}</div>
+        <div class="prc">${serviceCategory(svc) === "stylist" ? priceLabel(svc) : fmtMoney(svc.price)}</div>
       </div>`;
   }).join("");
   updateSummary();
@@ -2160,7 +2193,7 @@ function updateSummary(){
   chips.innerHTML = picked.length
     ? picked.map(i => `<span class="chip">${esc(i.name)}</span>`).join("")
     : '<span style="color:#666;font-size:13px;">No services selected</span>';
-  document.getElementById("summaryTotal").textContent = fmtMoney(total);
+  document.getElementById("summaryTotal").textContent = (isStylist(getSelectedBarber()) && picked.length ? "From " : "") + fmtMoney(total);
   const durEl = document.getElementById("bkDuration");
   if(durEl) durEl.value = picked.length ? (getBookingDuration() + " min") : "Select a service";
 }
@@ -2350,7 +2383,9 @@ function generateSlots(){
   // Last bookable start time is the actual closing time itself (e.g. 7:00 PM
   // start when the shop closes at 7:00 PM), not closing time minus the
   // service duration.
-  while(mins <= end){
+  // Hair styles run for hours, so for stylists they must also finish by closing.
+  const lastStart = isStylist(getSelectedBarber()) ? end - getBookingDuration() : end;
+  while(mins <= lastStart){
     out.push({ h: Math.floor(mins/60), m: mins%60 });
     mins += 30;
   }
@@ -2492,6 +2527,9 @@ async function submitBooking(){
   }
 
   const picked = getSelectedMenuItems();
+  if(isStylist(getSelectedBarber()) && !picked.length){
+    return flagField(document.getElementById("menuPicker"), "Please pick a style.", false);
+  }
 
   const user = await requireAuth();
   if(!user) return;
@@ -2533,11 +2571,11 @@ async function submitBooking(){
     const barber = barbers.find(b => b.id === barberId);
     document.getElementById("successBody").innerHTML = `
       <div class="booking-line"><span class="k">Booking #</span><span class="v">${bookingNumber}</span></div>
-      <div class="booking-line"><span class="k">Barber</span><span class="v">${esc(barber?.name||"")}</span></div>
+      <div class="booking-line"><span class="k">${staffLabel(barber)}</span><span class="v">${esc(barber?.name||"")}</span></div>
       <div class="booking-line"><span class="k">Date</span><span class="v">${date}</span></div>
       <div class="booking-line"><span class="k">Time</span><span class="v">${time}</span></div>
       <div class="booking-line"><span class="k">Services</span><span class="v" style="text-align:right;max-width:60%;">${esc(serviceList)}</span></div>
-      <div class="booking-line"><span class="k">Total</span><span class="v" style="color:var(--red-bright);font-family:Cinzel;">${fmtMoney(total)}</span></div>
+      <div class="booking-line"><span class="k">Total</span><span class="v" style="color:var(--red-bright);font-family:Cinzel;">${isStylist(barber) ? "From " : ""}${fmtMoney(total)}</span></div>
     `;
     closeModal('barberBookingModal');
     document.getElementById("successModal").classList.add("open");
@@ -2596,7 +2634,7 @@ async function openMyBookings(){
     return '<div class="mybk ' + (cancelled||noshow?'cancelled':'') + '">'
       + '<div class="row"><span class="bnum">#' + (b.bookingNumber||"") + '</span>'
       + '<span class="badge ' + statusBadge + '">' + (b.status||"Active") + '</span></div>'
-      + '<div class="info-line"><strong>Barber:</strong> ' + esc(barber) + '</div>'
+      + '<div class="info-line"><strong>' + staffLabel(barbers.find(x => x.id === b.barberId)) + ':</strong> ' + esc(barber) + '</div>'
       + '<div class="info-line"><strong>' + b.date + '</strong> @ ' + b.time + '</div>'
       + '<div class="info-line" style="color:#999;font-size:13px;">' + esc(b.service||"") + '</div>'
       + '<div class="row" style="margin-top:10px;">'

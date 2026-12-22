@@ -442,7 +442,7 @@ td{color:#ddd;}
           <label>Applies To</label>
           <select id="uaScope">
             <option value="self">Just me</option>
-            <option value="global">All barbers (shop closure)</option>
+            <option value="global">Everyone (shop closure)</option>
           </select>
         </div>
       </div>
@@ -472,7 +472,7 @@ td{color:#ddd;}
           <label>Applies To</label>
           <select id="vacScope">
             <option value="self">Just me</option>
-            <option value="global">All barbers (shop closure)</option>
+            <option value="global">Everyone (shop closure)</option>
           </select>
         </div>
       </div>
@@ -530,10 +530,18 @@ td{color:#ddd;}
       <p id="servicesDesc" style="color:var(--text-muted);font-size:13px;margin-bottom:20px;">This is the shop-wide menu everyone sees on the booking page. Add new styles, edit prices, or hide something without deleting it.</p>
 
       <div id="svcAdminForm">
+        <div class="field" style="max-width:420px;">
+          <label>Menu</label>
+          <select id="svcCategory">
+            <option value="barber">Barber</option>
+            <option value="stylist">Hair Stylist</option>
+          </select>
+        </div>
         <div class="two-col">
           <div class="field"><label>Service Name</label><input type="text" id="svcName" placeholder="e.g. Skin Fade"></div>
           <div class="field"><label>Price ($)</label><input type="number" id="svcPrice" placeholder="35" step="0.01" min="0"></div>
         </div>
+        <div class="field" style="max-width:420px;"><label>Max Price ($) <span style="color:#666;text-transform:none;letter-spacing:0;">(optional, for a price range)</span></label><input type="number" id="svcPriceMax" step="0.01" min="0"></div>
         <div class="two-col">
           <div class="field"><label>Duration (minutes)</label><input type="number" id="svcDuration" placeholder="35" step="5" min="5"></div>
           <div class="field"><label>Note <span style="color:#666;text-transform:none;letter-spacing:0;">(optional, e.g. "Under 11 Years")</span></label><input type="text" id="svcNote" placeholder=""></div>
@@ -556,23 +564,30 @@ td{color:#ddd;}
   <!-- BARBER MANAGEMENT (admin) -->
   <section class="section" id="sec-barbers">
     <div class="panel">
-      <h2>Barber Management</h2>
-      <p style="color:var(--text-muted);font-size:13px;margin-bottom:20px;">Add a barber with just their name and email. When they sign in with that email they're linked automatically. New barbers appear on the booking page immediately — no menu setup needed.</p>
+      <h2>Barbers &amp; Stylists</h2>
+      <p style="color:var(--text-muted);font-size:13px;margin-bottom:20px;">Add a barber or hair stylist with their name and email. When they sign in with that email they're linked automatically. They appear on the booking page immediately.</p>
       <div class="two-col">
         <div class="field"><label>Name</label><input type="text" id="bmName" placeholder="Full name"></div>
-        <div class="field"><label>Email</label><input type="email" id="bmEmail" placeholder="barber@email.com"></div>
+        <div class="field"><label>Email</label><input type="email" id="bmEmail" placeholder="name@email.com"></div>
+      </div>
+      <div class="field" style="max-width:420px;">
+        <label>Add As</label>
+        <select id="bmType">
+          <option value="barber">Barber</option>
+          <option value="stylist">Hair Stylist</option>
+        </select>
       </div>
       <div class="field" id="bmLocationWrap" style="max-width:420px;">
         <label>Location</label>
         <select id="bmLocation"></select>
       </div>
-      <button class="btn" onclick="saveBarber()">Save Barber</button>
+      <button class="btn" onclick="saveBarber()">Save</button>
       <button class="btn ghost" onclick="resetBarberForm()" style="margin-left:8px;">Cancel Edit</button>
       <input type="hidden" id="bmEditId">
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:32px;flex-wrap:wrap;gap:10px;">
-        <h3 style="margin:0;" id="barbersListTitle">Current Barbers</h3>
-        <button class="btn ghost small" onclick="showRevenue(null)">All Barbers Revenue</button>
+        <h3 style="margin:0;" id="barbersListTitle">Current Barbers &amp; Stylists</h3>
+        <button class="btn ghost small" onclick="showRevenue(null)">All Staff Revenue</button>
       </div>
       <div id="barbersList" style="margin-top:14px;"></div>
 
@@ -745,6 +760,22 @@ function isBarberToggleableService(svc){
   return n === "Men's Facial" || n === "Hair Perm";
 }
 
+/* Hair stylist menu. price = starting price, priceMax = top of range (if any).
+   Durations are estimates - edit them in the dashboard Price List. */
+const DEFAULT_STYLIST_SERVICES = [
+  { id:"sty_braids",     name:"Braids",     price:50,  priceMax:200,  duration:180, note:"" },
+  { id:"sty_cornrows",   name:"Corn Rows",  price:50,  priceMax:null, duration:90,  note:"" },
+  { id:"sty_soft_locs",  name:"Soft Locs",  price:50,  priceMax:null, duration:240, note:"" },
+  { id:"sty_faux_locs",  name:"Faux Locs",  price:50,  priceMax:null, duration:240, note:"" },
+  { id:"sty_ponytails",  name:"Ponytails",  price:50,  priceMax:null, duration:60,  note:"" },
+  { id:"sty_twists",     name:"Twists",     price:50,  priceMax:null, duration:120, note:"" },
+  { id:"sty_new_locs",   name:"New Locs",   price:400, priceMax:500,  duration:240, note:"" }
+].map(s => ({ ...s, category:"stylist" }));
+
+function isStylist(b){ return !!b && b.type === "stylist"; }
+function staffLabel(b){ return isStylist(b) ? "Hair Stylist" : "Barber"; }
+function serviceCategory(s){ return s && s.category === "stylist" ? "stylist" : "barber"; }
+
 const SHOP = {
   name: "Stunna's Unique Barbering",
   phone: "(647) 707 7600",
@@ -776,6 +807,7 @@ const navBadgeCounts = {};
 // Track which item IDs have been seen (opened) per section
 const seenIds = JSON.parse(localStorage.getItem("stunna_seen_ids") || "{}");
 let myBarberId = null;
+let myStaffType = "barber";
 let locations = [];
 let currentLocationId = null;
 let barbers = [];
@@ -824,7 +856,7 @@ auth.onAuthStateChanged(async u => {
         snap = eSnap;
       }
     }
-    if(!snap.empty) myBarberId = snap.docs[0].id;
+    if(!snap.empty){ myBarberId = snap.docs[0].id; myStaffType = snap.docs[0].data().type === "stylist" ? "stylist" : "barber"; }
 
     if(u.uid === ADMIN_UID){ role = "admin"; initApp(); }
     else if(myBarberId){ role = "barber"; initApp(); }
@@ -848,7 +880,7 @@ function initApp(){
   document.getElementById("dashNav").style.display = "flex";
   document.getElementById("mainArea").style.display = "block";
   document.getElementById("userName").textContent = currentUser.displayName || currentUser.email || "Signed in";
-  document.getElementById("roleBadge").textContent = role;
+  document.getElementById("roleBadge").textContent = (role === "barber" && myStaffType === "stylist") ? "stylist" : role;
   document.getElementById("roleBadge").className = "role-badge " + role;
 
   buildNav();
@@ -905,7 +937,7 @@ function buildNav(){
   }
   if(role === "admin"){
     items.splice(items.findIndex(i => i.id === "clients"), 0, { id:"gallery", label:"Website Gallery" });
-    items.push({ id:"barbers", label:"Barbers" });
+    items.push({ id:"barbers", label:"Barbers & Stylists" });
     items.push({ id:"locations", label:"Locations" });
     items.push({ id:"services", label:"Price List" });
     items.push({ id:"inquiries", label:"Inquiries" });
@@ -929,6 +961,9 @@ function buildNav(){
   if(svcDesc) svcDesc.textContent = role === "admin"
     ? "This is the shop-wide menu everyone sees on the booking page. Add new styles, edit prices, or hide something without deleting it."
     : "This is the shop-wide menu. The admin sets the name, price, and everything else — the toggle on Hair Perm and Men's Facial is the only thing you control, for whether you personally offer that add-on.";
+  if(role === "barber" && myStaffType === "stylist" && svcDesc){
+    svcDesc.textContent = "This is the hair stylist menu. The admin sets the names, prices and durations.";
+  }
   if(role === "admin"){
     document.getElementById("barberChips").style.display = "flex";
     document.getElementById("uaScopeWrap").style.display = "";
@@ -1030,6 +1065,8 @@ function attachListeners(){
   // admins use it for full Price List CRUD.
   db.collection("services").orderBy("order","asc").onSnapshot(snap => {
     services = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    // First run only: add the hair stylist menu if it isn't there yet
+    if(role === "admin" && !snap.metadata.fromCache && !services.some(s => serviceCategory(s) === "stylist")) seedStylistServices();
     renderServicesList();
   });
   if(role === "admin"){
@@ -1075,14 +1112,18 @@ async function saveService(){
   if(!name) return toast("Service name is required", "red");
   if(isNaN(price) || price < 0) return toast("Enter a valid price", "red");
   if(isNaN(duration) || duration < 5) return toast("Enter a valid duration (minutes)", "red");
+  const category = document.getElementById("svcCategory").value;
+  const maxRaw = document.getElementById("svcPriceMax").value;
+  const priceMax = maxRaw === "" ? null : parseFloat(maxRaw);
+  if(priceMax !== null && !(priceMax > price)) return toast("Max price must be higher than the price", "red");
 
   try{
     if(editId){
-      await db.collection("services").doc(editId).update({ name, price, duration, note });
+      await db.collection("services").doc(editId).update({ name, price, priceMax, duration, note, category });
       toast("Service updated", "green");
     } else {
       const order = services.length ? Math.max(...services.map(s => s.order ?? 0)) + 1 : 0;
-      await db.collection("services").add({ name, price, duration, note, active:true, order });
+      await db.collection("services").add({ name, price, priceMax, duration, note, category, active:true, order });
       toast("Service added to the menu", "green");
     }
     resetServiceForm();
@@ -1094,6 +1135,8 @@ function resetServiceForm(){
   document.getElementById("svcDuration").value = "";
   document.getElementById("svcNote").value = "";
   document.getElementById("svcEditId").value = "";
+  document.getElementById("svcPriceMax").value = "";
+  document.getElementById("svcCategory").value = "barber";
 }
 function editService(id){
   const s = services.find(x => x.id === id);
@@ -1103,6 +1146,8 @@ function editService(id){
   document.getElementById("svcDuration").value = s.duration ?? "";
   document.getElementById("svcNote").value = s.note || "";
   document.getElementById("svcEditId").value = s.id;
+  document.getElementById("svcPriceMax").value = s.priceMax ?? "";
+  document.getElementById("svcCategory").value = serviceCategory(s);
   window.scrollTo({top:0, behavior:"smooth"});
 }
 async function toggleServiceActive(id){
@@ -1126,7 +1171,8 @@ function deleteService(id){
     }, "Remove");
 }
 async function moveService(id, dir){
-  const sorted = [...services].sort((a,b) => (a.order??0) - (b.order??0));
+  const cat = serviceCategory(services.find(s => s.id === id));
+  const sorted = services.filter(s => serviceCategory(s) === cat).sort((a,b) => (a.order??0) - (b.order??0));
   const idx = sorted.findIndex(s => s.id === id);
   const swapIdx = idx + dir;
   if(idx === -1 || swapIdx < 0 || swapIdx >= sorted.length) return;
@@ -1137,6 +1183,15 @@ async function moveService(id, dir){
     batch.update(db.collection("services").doc(b.id), { order: a.order ?? idx });
     await batch.commit();
   }catch(e){ toast("Reorder failed: " + e.message, "red"); }
+}
+async function seedStylistServices(){
+  try{
+    const batch = db.batch();
+    DEFAULT_STYLIST_SERVICES.forEach(({id, ...s}, i) => {
+      batch.set(db.collection("services").doc(id), { ...s, active:true, order:100+i });
+    });
+    await batch.commit();
+  }catch(e){ toast("Stylist price list failed to load: " + e.message, "red"); }
 }
 async function seedDefaultServices(){
   try{
@@ -1153,12 +1208,13 @@ function renderServicesList(){
   const wrap = document.getElementById("servicesList");
   const seedWrap = document.getElementById("svcSeedWrap");
   if(!wrap) return;
-  seedWrap.style.display = services.length ? "none" : "block";
-  if(!services.length){
+  seedWrap.style.display = services.some(s => serviceCategory(s) === "barber") ? "none" : "block";
+  const shown = role === "admin" ? services : services.filter(s => serviceCategory(s) === myStaffType);
+  if(!shown.length){
     wrap.innerHTML = '<div style="color:#666;padding:20px;">No services yet.</div>';
     return;
   }
-  const sorted = [...services].sort((a,b) => (a.order??0) - (b.order??0));
+  const sorted = [...shown].sort((a,b) => serviceCategory(a).localeCompare(serviceCategory(b)) || (a.order??0) - (b.order??0));
   const me = role === "barber" ? barbers.find(b => b.id === myBarberId) : null;
   const myToggles = (me && me.serviceToggles) || {};
 
@@ -1175,19 +1231,21 @@ function renderServicesList(){
 
     // Admin-only management controls.
     const adminControls = role === "admin" ? `
-      <button class="btn small ghost" onclick="moveService('${s.id}', -1)" ${i===0?'disabled':''}>↑</button>
-      <button class="btn small ghost" onclick="moveService('${s.id}', 1)" ${i===sorted.length-1?'disabled':''}>↓</button>
+      <button class="btn small ghost" onclick="moveService('${s.id}', -1)" ${serviceCategory(sorted[i-1]||{id:0,category:serviceCategory(s)==="stylist"?"barber":"stylist"})!==serviceCategory(s)?'disabled':''}>↑</button>
+      <button class="btn small ghost" onclick="moveService('${s.id}', 1)" ${!sorted[i+1]||serviceCategory(sorted[i+1])!==serviceCategory(s)?'disabled':''}>↓</button>
       <button class="btn small ghost" onclick="editService('${s.id}')">Edit</button>
       <button class="btn small ghost" onclick="toggleServiceActive('${s.id}')">${s.active!==false ? 'Hide' : 'Show'}</button>
       <button class="btn small danger" onclick="deleteService('${s.id}')">Remove</button>` : "";
 
-    return `
+    const header = role === "admin" && (i === 0 || serviceCategory(sorted[i-1]) !== serviceCategory(s))
+      ? `<h3 style="margin-top:18px;">${serviceCategory(s) === "stylist" ? "Hair Stylist" : "Barber"} Menu</h3>` : "";
+    return header + `
     <div class="barber-item" style="${s.active===false?'opacity:.5;':''}">
       <div class="meta">
         <strong>${esc(s.name)}</strong>
         ${s.note ? `<small>${esc(s.note)}</small>` : ''}
         <small>
-          <span style="color:var(--red-bright);font-family:Cinzel;">${fmtMoney(s.price)}</span>
+          <span style="color:var(--red-bright);font-family:Cinzel;">${fmtMoney(s.price)}${s.priceMax ? " – " + fmtMoney(s.priceMax) : (serviceCategory(s)==="stylist" ? "+" : "")}</span>
           &nbsp;·&nbsp; ${s.duration} min
           ${role === "admin" ? `&nbsp;·&nbsp;
           <span style="color:${s.active!==false?'#7fff7f':'var(--text-muted)'};">${s.active!==false ? "Visible on Site" : "Hidden from Site"}</span>` : ""}
@@ -1217,7 +1275,7 @@ function renderBarberChips(){
   const wrap = document.getElementById("barberChips");
   const scoped = barbersAtCurrentLocation();
   if(resBarberFilter && !scoped.some(b => b.id === resBarberFilter)) resBarberFilter = "";
-  const opts = [{ id:"", name:"All Barbers" }, ...scoped];
+  const opts = [{ id:"", name:"All Staff" }, ...scoped];
   wrap.innerHTML = opts.map(b =>
     `<button class="chip ${resBarberFilter===b.id?'active':''}" onclick="setBarberChip('${b.id}')">${esc(b.name)}</button>`
   ).join("");
@@ -1269,7 +1327,8 @@ function renderReservations(){
 }
 
 function bookingCard(b, isToday){
-  const barberName = barbers.find(x => x.id === b.barberId)?.name || "—";
+  const staff = barbers.find(x => x.id === b.barberId);
+  const barberName = staff?.name || "—";
   const cancelled = b.status === "Cancelled";
   const completed = b.status === "Completed";
   return `
@@ -1285,11 +1344,12 @@ function bookingCard(b, isToday){
       <div class="name"><strong>${esc(b.name)}</strong> — ${esc(b.phone||"")}</div>
       <div class="info-row"><strong>${fmtDate(b.date)}</strong> @ ${b.time} · ${b.duration||SLOT_MINUTES} min</div>
       <div class="info-row" style="color:#999;">${esc(b.service||"")}</div>
-      <div class="info-row" style="color:var(--red-bright);font-family:Cinzel;font-size:16px;">${fmtMoney(b.total||0)}</div>
+      <div class="info-row" style="color:var(--red-bright);font-family:Cinzel;font-size:16px;">${isStylist(staff) && !b.priceConfirmed ? "From " : ""}${fmtMoney(b.total||0)}</div>
       ${cancelled ? `<div class="info-row" style="color:var(--text-muted);font-size:11px;margin-top:6px;">Cancelled by ${b.cancelledBy||"—"}</div>` : ""}
       <div class="actions">
         ${!cancelled ? `<button class="btn small danger" onclick="promptCancel('${b.id}')">Cancel</button>` : ""}
         <button class="btn small ghost" onclick="promptPayment('${b.id}')">Payment</button>
+        ${isStylist(staff) && !cancelled ? `<button class="btn small ghost" onclick="promptPrice('${b.id}')">Set Price</button>` : ""}
         ${!cancelled ? `<button class="btn small ghost" onclick="promptStatus('${b.id}')">Status</button>` : ""}
       </div>
     </div>
@@ -1319,6 +1379,19 @@ function promptPayment(id){
     const val = document.querySelector('input[name="pay"]:checked')?.value || "No";
     await db.collection("bookings").doc(id).update({ deposit: val });
     toast("Payment status updated", "green");
+    closeAM();
+  });
+}
+function promptPrice(id){
+  const b = bookings.find(x => x.id === id);
+  openAM("Final Price", `<p>Enter the agreed price. Earnings and revenue use this amount.</p>
+    <input type="number" id="finalPrice" min="0" step="0.01" value="${Number(b.total||0)}">`, async () => {
+    const total = parseFloat(document.getElementById("finalPrice").value);
+    if(!(total >= 0)) return toast("Enter a valid price", "red");
+    try{
+      await db.collection("bookings").doc(id).update({ total, priceConfirmed: true });
+      toast("Price updated", "green");
+    }catch(e){ toast("Update failed: " + e.message, "red"); }
     closeAM();
   });
 }
@@ -1392,13 +1465,13 @@ function openAddReservation(){
   const scoped = role === "admin" ? barbersAtCurrentLocation() : barbers.filter(b => b.id === myBarberId);
   const barberField = role === "admin"
     ? `<div class="field">
-         <label>Barber</label>
+         <label>Barber / Stylist</label>
          <select id="arBarber" onchange="onArBarberChange()">
-           <option value="">Select a barber…</option>
-           ${scoped.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}
+           <option value="">Select a barber or stylist…</option>
+           ${scoped.map(b => `<option value="${b.id}">${esc(b.name)} (${staffLabel(b)})</option>`).join("")}
          </select>
        </div>`
-    : `<div class="field"><label>Barber</label><input value="${esc((barbers.find(b=>b.id===myBarberId)||{}).name || "You")}" disabled>
+    : `<div class="field"><label>${myStaffType === "stylist" ? "Hair Stylist" : "Barber"}</label><input value="${esc((barbers.find(b=>b.id===myBarberId)||{}).name || "You")}" disabled>
          <input type="hidden" id="arBarber" value="${myBarberId||""}"></div>`;
 
   const body = `
@@ -1448,7 +1521,9 @@ function buildArServicePicker(){
   const picker = document.getElementById("arServicePicker");
   if(!picker) return;
   const barberId = getArBarberId();
-  const visible = services.filter(s => s.active !== false && (!barberId || barberOffersServiceAr(barberId, s)));
+  const visible = services.filter(s => s.active !== false && barberId
+    && serviceCategory(s) === (isStylist(barbers.find(b => b.id === barberId)) ? "stylist" : "barber")
+    && barberOffersServiceAr(barberId, s));
   [...arSelectedServices].forEach(id => { if(!visible.some(s => s.id === id)) arSelectedServices.delete(id); });
   picker.innerHTML = visible.map(svc => {
     const sel = arSelectedServices.has(svc.id);
@@ -1458,7 +1533,7 @@ function buildArServicePicker(){
         <div class="lbl">${esc(svc.name)}${svc.note ? `<span class="svc-note">${esc(svc.note)}</span>` : ''}</div>
         <div class="prc">${fmtMoney(svc.price)}</div>
       </div>`;
-  }).join("") || '<div style="color:#666;padding:10px;">No services available.</div>';
+  }).join("") || `<div style="color:#666;padding:10px;">${barberId ? "No services available." : "Select who the booking is for first."}</div>`;
   updateArSummary();
 }
 
@@ -1658,8 +1733,9 @@ async function submitAddReservation(){
   if(!name) return toast("Please enter the client's name", "red");
   if(!phone) return toast("Please enter a phone number", "red");
   if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Please enter a valid email, or leave it blank", "red");
-  if(!barberId) return toast("Please select a barber", "red");
+  if(!barberId) return toast("Please select a barber or stylist", "red");
   if(!date) return toast("Please pick a date", "red");
+  if(isStylist(barbers.find(b => b.id === barberId)) && !getArSelectedMenuItems().length) return toast("Please pick a style", "red");
   if(!time) return toast("Please pick a time", "red");
 
   const picked = getArSelectedMenuItems();
@@ -2338,20 +2414,21 @@ async function saveBarber(){
   if(!name || !email) return toast("Name and email are required", "red");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Enter a valid email address", "red");
   const dup = barbers.find(b => (b.email||"").toLowerCase() === email && b.id !== editId);
-  if(dup) return toast("A barber with that email already exists", "red");
+  if(dup) return toast("Someone with that email is already on the team", "red");
   const locSel = document.getElementById("bmLocation");
   const locationId = (locSel && locSel.value) || currentLocationId || DEFAULT_LOCATION_ID;
+  const type = document.getElementById("bmType").value;
   try{
     if(editId){
-      await db.collection("barbers").doc(editId).update({ name, email, locationId });
-      toast("Barber updated", "green");
+      await db.collection("barbers").doc(editId).update({ name, email, locationId, type });
+      toast("Updated", "green");
     } else {
       await db.collection("barbers").add({
         name, email, uid: null, active: true,
-        specialty: "", photoURL: null, menu: [], locationId,
+        specialty: "", photoURL: null, menu: [], locationId, type,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      toast("Barber added — they now appear on the booking page", "green");
+      toast((type === "stylist" ? "Hair stylist" : "Barber") + " added — they now appear on the booking page", "green");
     }
     resetBarberForm();
   }catch(e){ toast("Save failed: " + e.message, "red"); }
@@ -2360,6 +2437,7 @@ function resetBarberForm(){
   document.getElementById("bmName").value = "";
   document.getElementById("bmEmail").value = "";
   document.getElementById("bmEditId").value = "";
+  document.getElementById("bmType").value = "barber";
   const locSel = document.getElementById("bmLocation");
   if(locSel && currentLocationId) locSel.value = currentLocationId;
 }
@@ -2369,6 +2447,7 @@ function editBarber(id){
   document.getElementById("bmName").value = b.name || "";
   document.getElementById("bmEmail").value = b.email || "";
   document.getElementById("bmEditId").value = b.id;
+  document.getElementById("bmType").value = isStylist(b) ? "stylist" : "barber";
   const locSel = document.getElementById("bmLocation");
   if(locSel) locSel.value = barberLocationId(b);
   window.scrollTo({top:0, behavior:"smooth"});
@@ -2381,7 +2460,7 @@ async function toggleBarberActive(id){
 function removeBarber(id){
   const b = barbers.find(x => x.id === id);
   if(!b) return;
-  openAM("Remove Barber",
+  openAM("Remove " + staffLabel(b),
     `<p>Permanently remove <strong style="color:var(--red-bright);">${esc(b.name)}</strong>?</p>
      <p>Their gallery photos and unavailable days are deleted, and they lose staff access. Past bookings stay in history so revenue records are kept.</p>`,
     async () => {
@@ -2407,9 +2486,9 @@ function renderBarbersList(){
   if(!list) return;
   const scoped = barbersAtCurrentLocation();
   const titleEl = document.getElementById("barbersListTitle");
-  if(titleEl) titleEl.textContent = locations.length > 1 ? `Current Barbers — ${locationName(currentLocationId)}` : "Current Barbers";
+  if(titleEl) titleEl.textContent = locations.length > 1 ? `Current Barbers & Stylists — ${locationName(currentLocationId)}` : "Current Barbers & Stylists";
   if(!scoped.length){
-    list.innerHTML = '<div style="color:#666;padding:20px;">No barbers at this location yet. Add one above.</div>';
+    list.innerHTML = '<div style="color:#666;padding:20px;">No barbers or stylists at this location yet. Add one above.</div>';
     return;
   }
   list.innerHTML = scoped.map(b => {
@@ -2420,6 +2499,7 @@ function renderBarbersList(){
     return `
     <div class="barber-item">
       <div class="meta">
+        <span class="role-badge ${isStylist(b)?'':'barber'}" style="display:inline-block;margin-bottom:6px;">${staffLabel(b)}</span><br>
         <strong>${esc(b.name)}${isMe ? ' <span style="color:var(--text-muted);font-size:11px;letter-spacing:1px;">(YOU)</span>' : ''}</strong>
         <small>${esc(b.email||"")}</small>
         <small>
@@ -2451,7 +2531,7 @@ function showRevenue(id){
 function renderRevenue(){
   const panel = document.getElementById("revPanel");
   if(!panel || panel.style.display === "none") return;
-  const title = revBarberId ? (barbers.find(b => b.id === revBarberId)?.name || "Barber") : `All Barbers${locations.length > 1 ? ' — ' + locationName(currentLocationId) : ''}`;
+  const title = revBarberId ? (barbers.find(b => b.id === revBarberId)?.name || "Barber") : `All Staff${locations.length > 1 ? ' — ' + locationName(currentLocationId) : ''}`;
   document.getElementById("revPanelTitle").textContent = "Revenue — " + title;
   let done = bookings.filter(b => b.status === "Completed");
   if(revBarberId) done = done.filter(b => b.barberId === revBarberId);
@@ -2478,7 +2558,7 @@ function renderRevenue(){
     const perBarber = {};
     ranged.forEach(b => { const bid = b.barberId || "unknown"; if(!perBarber[bid]) perBarber[bid] = { count:0, revenue:0 }; perBarber[bid].count++; perBarber[bid].revenue += (b.total || 0); });
     const rows = Object.entries(perBarber).map(([bid, d]) => ({ name: barbers.find(x => x.id === bid)?.name || "Removed barber", count: d.count, revenue: d.revenue })).sort((a,b) => b.revenue - a.revenue);
-    wrap.innerHTML = `<h3 style="margin-top:24px;">Per Barber${rangeNote}</h3><table><thead><tr><th>Barber</th><th>Bookings</th><th>Revenue</th></tr></thead><tbody>${rows.length
+    wrap.innerHTML = `<h3 style="margin-top:24px;">Per Person${rangeNote}</h3><table><thead><tr><th>Name</th><th>Bookings</th><th>Revenue</th></tr></thead><tbody>${rows.length
       ? rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.count}</td><td style="color:var(--red-bright);font-family:Cinzel;">${fmtMoney(r.revenue)}</td></tr>`).join("")
       : '<tr><td colspan="3" style="color:#666;text-align:center;padding:20px;">No completed bookings.</td></tr>'}</tbody></table>`;
   } else {
