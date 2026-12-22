@@ -805,10 +805,12 @@ footer{background:#090909;border-top:1px solid var(--border);padding:60px 8% 30p
 
 <!-- BARBERS -->
 <section id="barbers-sec">
-  <h2 class="title reveal">Barbers &amp; Stylists</h2>
+  <h2 class="title reveal">Barbers</h2>
   <div class="barbers" id="barbersGrid">
     <div class="gallery-empty" style="grid-column:1/-1;">Loading our team…</div>
   </div>
+  <h2 class="title reveal" style="margin-top:80px;">Stylists</h2>
+  <div class="barbers" id="stylistsGrid"></div>
 </section>
 
 <!-- SERVICES & PRICING -->
@@ -1795,6 +1797,9 @@ function getBarberTodayHoursBanner(barberId){
 ========================================================= */
 function renderBarbers(){
   const grid = document.getElementById("barbersGrid");
+  const stylistGrid = document.getElementById("stylistsGrid");
+  const empty = text => `<div class="gallery-empty" style="width:100%;text-align:center;">${text}</div>`;
+  stylistGrid.innerHTML = "";
   if(locations.length > 1 && !selectedLocationId){
     grid.innerHTML = '<div class="gallery-empty" style="width:100%;text-align:center;">Choose a location above to see the team there.</div>';
     return;
@@ -1802,17 +1807,13 @@ function renderBarbers(){
   const atLocation = (locations.length > 1)
     ? barbers.filter(b => barberLocationId(b) === selectedLocationId)
     : barbers;
-  if(!atLocation.length){
-    grid.innerHTML = '<div class="gallery-empty" style="width:100%;text-align:center;">No barbers or stylists listed yet.</div>';
-    return;
-  }
   /* Sort: admin barber first (matched by ADMIN_UID), rest keep original order */
   const sorted = [...atLocation].sort((a, b) => {
     const aIsAdmin = a.uid === ADMIN_UID ? 0 : 1;
     const bIsAdmin = b.uid === ADMIN_UID ? 0 : 1;
     return aIsAdmin - bIsAdmin;
   });
-  grid.innerHTML = sorted.map(b => {
+  const card = b => {
     const vac = getActiveVacation(b.id);
     let vacHtml = "";
     if(vac && vac.showReturnDate){
@@ -1833,8 +1834,12 @@ function renderBarbers(){
       ${vacHtml}
       <button class="btn-book" onclick="handleBookNowClick('${b.id}')">BOOK NOW</button>
     </div>`;
-  }).join("");
-  grid.querySelectorAll('.reveal').forEach(el => window._revealObserver?.observe(el));
+  };
+  const barberList = sorted.filter(b => !isStylist(b));
+  const stylistList = sorted.filter(isStylist);
+  grid.innerHTML = barberList.length ? barberList.map(card).join("") : empty("No barbers listed yet.");
+  stylistGrid.innerHTML = stylistList.length ? stylistList.map(card).join("") : empty("No stylists listed yet.");
+  [grid, stylistGrid].forEach(g => g.querySelectorAll('.reveal').forEach(el => window._revealObserver?.observe(el)));
 }
 
 /* Gallery moved to its own view within index.html */
